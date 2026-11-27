@@ -6,7 +6,6 @@
 
 using namespace std;
 
-const int SIZE = 100;
 const int ROWS = 5;
 const int COLS = 4;
 
@@ -50,14 +49,58 @@ double readDouble(const string& message)
     return number;
 }
 
+// Расширение динамических массивов
+void resizeArrays(
+    string*& transactionType,
+    string*& transactionCategory,
+    string*& transactionDate,
+    string*& transactionDescription,
+    double*& transactionAmount,
+    int& capacity)
+{
+    int newCapacity = capacity * 2;
+
+    string* newType = new string[newCapacity];
+    string* newCategory = new string[newCapacity];
+    string* newDate = new string[newCapacity];
+    string* newDescription = new string[newCapacity];
+    double* newAmount = new double[newCapacity];
+
+    for (int i = 0; i < capacity; i++)
+    {
+        newType[i] = transactionType[i];
+        newCategory[i] = transactionCategory[i];
+        newDate[i] = transactionDate[i];
+        newDescription[i] = transactionDescription[i];
+        newAmount[i] = transactionAmount[i];
+    }
+
+    delete[] transactionType;
+    delete[] transactionCategory;
+    delete[] transactionDate;
+    delete[] transactionDescription;
+    delete[] transactionAmount;
+
+    transactionType = newType;
+    transactionCategory = newCategory;
+    transactionDate = newDate;
+    transactionDescription = newDescription;
+    transactionAmount = newAmount;
+
+    capacity = newCapacity;
+
+    cout << "Размер массивов увеличен до "
+         << capacity << " записей." << endl;
+}
+
 // Вывод одной транзакции
 void showRecord(
     int index,
-    const string (&transactionType)[SIZE],
-    const string (&transactionCategory)[SIZE],
-    const string (&transactionDate)[SIZE],
-    const string (&transactionDescription)[SIZE],
-    const double (&transactionAmount)[SIZE])
+    string* transactionType,
+    string* transactionCategory,
+    string* transactionDate,
+    string* transactionDescription,
+    double* transactionAmount)
 {
     cout << "\nТранзакция №" << index + 1 << endl;
     cout << "Тип: " << transactionType[index] << endl;
@@ -71,17 +114,25 @@ void showRecord(
 // Добавление транзакции
 void addRecord(
     const string& type,
-    string (&transactionType)[SIZE],
-    string (&transactionCategory)[SIZE],
-    string (&transactionDate)[SIZE],
-    string (&transactionDescription)[SIZE],
-    double (&transactionAmount)[SIZE],
-    long long& count)
+    string*& transactionType,
+    string*& transactionCategory,
+    string*& transactionDate,
+    string*& transactionDescription,
+    double*& transactionAmount,
+    long long& count,
+    int& capacity)
 {
-    if (count >= SIZE)
+    // Проверка заполненности массива
+    if (count >= capacity)
     {
-        cout << "Достигнуто максимальное количество транзакций!" << endl;
-        return;
+        resizeArrays(
+            transactionType,
+            transactionCategory,
+            transactionDate,
+            transactionDescription,
+            transactionAmount,
+            capacity
+        );
     }
 
     transactionType[count] = type;
@@ -112,11 +163,11 @@ void addRecord(
 
 // Вывод всех транзакций с использованием арифметики указателей
 void showAll(
-    const string (&transactionType)[SIZE],
-    const string (&transactionCategory)[SIZE],
-    const string (&transactionDate)[SIZE],
-    const string (&transactionDescription)[SIZE],
-    const double (&transactionAmount)[SIZE],
+    string* transactionType,
+    string* transactionCategory,
+    string* transactionDate,
+    string* transactionDescription,
+    double* transactionAmount,
     long long count)
 {
     if (count == 0)
@@ -125,11 +176,11 @@ void showAll(
         return;
     }
 
-    const string* typePtr = transactionType;
-    const string* categoryPtr = transactionCategory;
-    const string* datePtr = transactionDate;
-    const string* descriptionPtr = transactionDescription;
-    const double* amountPtr = transactionAmount;
+    string* typePtr = transactionType;
+    string* categoryPtr = transactionCategory;
+    string* datePtr = transactionDate;
+    string* descriptionPtr = transactionDescription;
+    double* amountPtr = transactionAmount;
 
     for (int i = 0; i < count; i++)
     {
@@ -151,11 +202,11 @@ void showAll(
 
 // Поиск транзакции с возвратом указателя на найденную сумму
 double* findRecord(
-    string (&transactionType)[SIZE],
-    string (&transactionCategory)[SIZE],
-    string (&transactionDate)[SIZE],
-    string (&transactionDescription)[SIZE],
-    double (&transactionAmount)[SIZE],
+    string* transactionType,
+    string* transactionCategory,
+    string* transactionDate,
+    string* transactionDescription,
+    double* transactionAmount,
     long long count)
 {
     if (count == 0)
@@ -209,11 +260,11 @@ double* findRecord(
 
 // Сохранение транзакций в файл
 void saveToFile(
-    const string (&transactionType)[SIZE],
-    const string (&transactionCategory)[SIZE],
-    const string (&transactionDate)[SIZE],
-    const string (&transactionDescription)[SIZE],
-    const double (&transactionAmount)[SIZE],
+    string* transactionType,
+    string* transactionCategory,
+    string* transactionDate,
+    string* transactionDescription,
+    double* transactionAmount,
     long long count)
 {
     ofstream file("transactions.txt");
@@ -242,12 +293,13 @@ void saveToFile(
 
 // Загрузка транзакций из файла
 void loadFromFile(
-    string (&transactionType)[SIZE],
-    string (&transactionCategory)[SIZE],
-    string (&transactionDate)[SIZE],
-    string (&transactionDescription)[SIZE],
-    double (&transactionAmount)[SIZE],
-    long long& count)
+    string*& transactionType,
+    string*& transactionCategory,
+    string*& transactionDate,
+    string*& transactionDescription,
+    double*& transactionAmount,
+    long long& count,
+    int& capacity)
 {
     ifstream file("transactions.txt");
 
@@ -262,10 +314,23 @@ void loadFromFile(
     file >> loadedCount;
     file.ignore(10000, '\n');
 
-    if (file.fail() || loadedCount < 0 || loadedCount > SIZE)
+    if (file.fail() || loadedCount < 0)
     {
         cout << "Ошибка чтения файла!" << endl;
         return;
+    }
+
+    // Увеличение массивов, если загружаемых записей больше вместимости
+    while (loadedCount > capacity)
+    {
+        resizeArrays(
+            transactionType,
+            transactionCategory,
+            transactionDate,
+            transactionDescription,
+            transactionAmount,
+            capacity
+        );
     }
 
     count = 0;
@@ -296,8 +361,8 @@ void loadFromFile(
 
 // Вывод баланса
 void showBalance(
-    const string (&transactionType)[SIZE],
-    const double (&transactionAmount)[SIZE],
+    string* transactionType,
+    double* transactionAmount,
     long long count)
 {
     double income = 0;
@@ -591,11 +656,11 @@ void matrixMenu(
 void swap(
     int first,
     int second,
-    string (&transactionType)[SIZE],
-    string (&transactionCategory)[SIZE],
-    string (&transactionDate)[SIZE],
-    string (&transactionDescription)[SIZE],
-    double (&transactionAmount)[SIZE])
+    string* transactionType,
+    string* transactionCategory,
+    string* transactionDate,
+    string* transactionDescription,
+    double* transactionAmount)
 {
     string tempString;
     double tempAmount;
@@ -623,11 +688,11 @@ void swap(
 
 // Сортировка транзакций по сумме
 void sortRecords(
-    string (&transactionType)[SIZE],
-    string (&transactionCategory)[SIZE],
-    string (&transactionDate)[SIZE],
-    string (&transactionDescription)[SIZE],
-    double (&transactionAmount)[SIZE],
+    string* transactionType,
+    string* transactionCategory,
+    string* transactionDate,
+    string* transactionDescription,
+    double* transactionAmount,
     long long count)
 {
     for (int i = 0; i < count - 1; i++)
@@ -675,11 +740,15 @@ int main()
 {
     setlocale(LC_ALL, "Russian");
 
-    string transactionType[SIZE];
-    string transactionCategory[SIZE];
-    string transactionDate[SIZE];
-    string transactionDescription[SIZE];
-    double transactionAmount[SIZE];
+    // Начальная вместимость динамических массивов
+    int capacity = 10;
+
+    // Создание динамических массивов
+    string* transactionType = new string[capacity];
+    string* transactionCategory = new string[capacity];
+    string* transactionDate = new string[capacity];
+    string* transactionDescription = new string[capacity];
+    double* transactionAmount = new double[capacity];
 
     long long count = 0;
 
@@ -709,15 +778,9 @@ int main()
     double monthlyExpenses[ROWS][COLS] = {};
     bool matrixFilled = false;
 
-    // Указатели на основные массивы и переменные
-    string (*typePtr)[SIZE] = &transactionType;
-    string (*categoryPtr)[SIZE] = &transactionCategory;
-    string (*datePtr)[SIZE] = &transactionDate;
-    string (*descriptionPtr)[SIZE] = &transactionDescription;
-    double (*amountPtr)[SIZE] = &transactionAmount;
-
+    // Указатели на основные переменные
     long long* countPtr = &count;
-
+    int* capacityPtr = &capacity;
     double (*matrixPtr)[ROWS][COLS] = &monthlyExpenses;
     bool* matrixFilledPtr = &matrixFilled;
 
@@ -734,29 +797,35 @@ int main()
         case 1:
             addRecord(
                 "Доход",
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
-                *countPtr
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
+                *countPtr,
+                *capacityPtr
             );
             break;
 
         case 2:
             addRecord(
                 "Расход",
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
-                *countPtr
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
+                *countPtr,
+                *capacityPtr
             );
             break;
 
         case 3:
-            showBalance(*typePtr, *amountPtr, *countPtr);
+            showBalance(
+                transactionType,
+                transactionAmount,
+                *countPtr
+            );
             break;
 
         case 4:
@@ -765,11 +834,11 @@ int main()
 
         case 5:
             showAll(
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
                 *countPtr
             );
             break;
@@ -777,32 +846,30 @@ int main()
         case 6:
         {
             double* foundAmount = findRecord(
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
                 *countPtr
             );
 
             if (foundAmount != nullptr)
             {
-                // Разыменование указателя
                 cout << "\nНайденная сумма через указатель: "
                      << *foundAmount << endl;
 
-                // Получение индекса через разность указателей
-                int index = foundAmount - *amountPtr;
+                int index = foundAmount - transactionAmount;
 
                 cout << "Номер элемента массива: " << index + 1 << endl;
 
                 showRecord(
                     index,
-                    *typePtr,
-                    *categoryPtr,
-                    *datePtr,
-                    *descriptionPtr,
-                    *amountPtr
+                    transactionType,
+                    transactionCategory,
+                    transactionDate,
+                    transactionDescription,
+                    transactionAmount
                 );
             }
 
@@ -820,33 +887,34 @@ int main()
 
         case 8:
             saveToFile(
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
                 *countPtr
             );
             break;
 
         case 9:
             loadFromFile(
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
-                *countPtr
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
+                *countPtr,
+                *capacityPtr
             );
             break;
 
         case 10:
             sortRecords(
-                *typePtr,
-                *categoryPtr,
-                *datePtr,
-                *descriptionPtr,
-                *amountPtr,
+                transactionType,
+                transactionCategory,
+                transactionDate,
+                transactionDescription,
+                transactionAmount,
                 *countPtr
             );
             break;
@@ -860,6 +928,13 @@ int main()
         }
 
     } while (choice != 0);
+
+    // Освобождение динамической памяти
+    delete[] transactionType;
+    delete[] transactionCategory;
+    delete[] transactionDate;
+    delete[] transactionDescription;
+    delete[] transactionAmount;
 
     return 0;
 }
